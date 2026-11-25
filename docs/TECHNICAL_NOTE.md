@@ -68,3 +68,8 @@ Details: [bench/PADDING_SKIP.md](../bench/PADDING_SKIP.md).
 
 Full report: [bench/BENCHMARK.md](../bench/BENCHMARK.md). Estimates for hardware we did not measure
 (other GPUs, phone, training) are in [docs/NOTES.md](NOTES.md) and are labelled as estimates.
+
+## Loading the ncnn model once per package
+Since 2026-11-25 the ncnn backend loads the model once per package instead of once per augmented variant, which
+made large single-slice jobs about 5x faster on a GPU with identical output. Details and how to update an existing
+install: [NCNN_ONE_LOAD_PER_PACKAGE.md](NCNN_ONE_LOAD_PER_PACKAGE.md).
