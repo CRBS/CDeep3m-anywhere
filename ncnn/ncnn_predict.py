@@ -67,8 +67,11 @@ def main():
     ap.add_argument("--pick-device", action="store_true",
                     help="only print the device --device auto would use ('vulkan <index>' or 'cpu') and exit")
     ap.add_argument("--model-dir", required=True, help="dir with model.param and model.bin")
-    ap.add_argument("--data", required=True, help="input image_stacks_vN.h5")
-    ap.add_argument("--predict", required=True, help="output prefix, e.g. <dir>/test.h5")
+    ap.add_argument("--data", required=True, nargs="+",
+                    help="input image_stacks_vN.h5; several files are predicted in one run (the model is "
+                         "loaded once, which saves about 5 s per file on a GPU)")
+    ap.add_argument("--predict", required=True, nargs="+",
+                    help="output prefix, e.g. <dir>/test.h5; one per --data file, in the same order")
     ap.add_argument("--device", default="cpu", choices=["cpu", "vulkan"])
     ap.add_argument("--precision", default=None, choices=["fp32", "int8"],
                     help="default: int8 if <model-dir>/int8 exists and --device cpu, otherwise fp32. "
@@ -79,9 +82,10 @@ def main():
                     help="do not predict the first and last N slices (z padding the merge step discards, "
                          "2 for the 1-frame model). Tiny placeholder files keep the slice numbering unchanged.")
     a = ap.parse_args()
+    if len(a.data) != len(a.predict):
+        sys.exit("--data has %d files but --predict has %d" % (len(a.data), len(a.predict)))
 
     precision, model_dir = resolve_precision(a.precision, a.device, a.model_dir)
-    data = h5py.File(a.data, "r")["data"][()]
     net = ncnn.Net()
     if a.device == "vulkan":
         net.opt.use_vulkan_compute = True
@@ -94,15 +98,22 @@ def main():
             net.opt.num_threads = a.threads
     net.load_param(os.path.join(model_dir, "model.param"))
     net.load_model(os.path.join(model_dir, "model.bin"))
+    frames = read_frames(model_dir)
+    for data_file, predict in zip(a.data, a.predict):
+        if len(a.data) > 1:
+            print("%s -> %s" % (data_file, predict), flush=True)
+        predict_file(net, frames, data_file, predict, a, precision)
 
+
+def predict_file(net, frames, data_file, predict, a, precision):
+    data = h5py.File(data_file, "r")["data"][()]
     t_all = time.time()
     depth = data.shape[2]
-    frames = read_frames(model_dir)
     if 2 * a.skip_edge >= depth:
         sys.exit("--skip-edge %d leaves no slices to predict in a stack of %d" % (a.skip_edge, depth))
     for i in range(depth):
         if i < a.skip_edge or i >= depth - a.skip_edge:
-            with h5py.File("%s_shift_%d.h5" % (a.predict, i), "w") as f:   # placeholder, never read
+            with h5py.File("%s_shift_%d.h5" % (predict, i), "w") as f:   # placeholder, never read
                 f.create_dataset("data", data=np.zeros((1, 2, 1, 1), dtype=np.float32))
             print("slice %d skipped (z padding)" % i, flush=True)
             continue
@@ -116,7 +127,7 @@ def main():
         ret, out = ex.extract("prob")
         if ret != 0:
             sys.exit("ncnn extract failed on slice %d" % i)
-        with h5py.File("%s_shift_%d.h5" % (a.predict, i), "w") as f:
+        with h5py.File("%s_shift_%d.h5" % (predict, i), "w") as f:
             f.create_dataset("data", data=np.array(out)[None].astype(np.float32))
         print("slice %d done in %.2fs" % (i, time.time() - t), flush=True)
     print("ncnn %s %s total %.2fs for %d slices (%d predicted)" % (a.device, precision, time.time() - t_all, depth, depth - 2 * a.skip_edge))
