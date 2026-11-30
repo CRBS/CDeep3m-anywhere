@@ -1,6 +1,8 @@
 # Full-size prediction test: SBEM membrane model on a 3View volume
 
-Meeting document, 2026-11-30. All runs: CDeep3M-anywhere Docker image (`cdeep3m-anywhere:gpu`), ncnn backend on
+**Date:** 2026-11-30
+
+Meeting document. All runs: CDeep3M-anywhere Docker image (`cdeep3m-anywhere:gpu`), ncnn backend on
 Vulkan, one NVIDIA Tesla P100 (16 GB). Times are wall-clock times of the whole `runprediction.sh` job.
 
 Contents
@@ -227,7 +229,7 @@ docker/run.sh $WORK prepare_for_model.py --shrink 5 --jobs 4 /data/slices /data/
 Each slice is scaled and enhanced on its own, as for the test slice.
 
 **3. Predict all slices with 1fm, 3fm and 5fm.** Run it detached, so it keeps running when the SSH session
-closes (see docs/DOCKER_INSTALL.md section 7 for monitoring):
+closes (see [DOCKER_INSTALL.md](../DOCKER_INSTALL.md) section 7 for monitoring):
 
 ```
 docker run -d --name cdeep3m-full --gpus 'all,"capabilities=compute,utility,graphics"' \
