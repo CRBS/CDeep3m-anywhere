@@ -244,22 +244,29 @@ and `out_full/overlay/`.
 
 **Runtime estimate** (one Tesla P100):
 
-Provisional, calculated from the single-slice runs; a timed run on a 5-slice stack is in progress and will
-replace these numbers. Prediction costs about 0.5 to 0.6 s per slice, per tile and per augmented variant
-(the model is loaded once per tile, so that cost is spread over all slices of a stack). A prepared slice
-(3210 x 3209) is 16 tiles.
+Measured on a stack of 5 prepared slices (copies of the test slice; the content does not change the speed)
+and compared with the single-slice runs, which separates the fixed cost per tile (loading the model) from the
+cost of every further slice:
 
-| Step | Per slice | 255 slices |
-|---|---|---|
-| `mrc2tif` (all slices) | not measured | depends on the disk (131 GB to write) |
-| `prepare_for_model.py`, 4 in parallel | 15 s each | about 20 min |
-| 1fm (8 variants) | about 70 s | about 5 h |
-| 3fm (16 variants) | about 140 s | about 10 h |
-| 5fm (16 variants) | about 140 s | about 10 h |
-| **1fm + 3fm + 5fm** | | **about 25 h** on one P100 |
+| Model | Per tile, 1 slice | Per tile, 5 slices | Each further slice, per tile | Per slice (16 tiles) | 255 slices |
+|---|---|---|---|---|---|
+| 1fm (8 variants) | 11.1 s | 26.3 s | 3.8 s | 61 s | **4.3 h** |
+| 3fm (16 variants) | 14.6 s | 45.8 s | 7.8 s | 125 s | **8.9 h** |
+| 5fm (16 variants) | 15.1 s | about 47 s * | about 8 s | about 129 s | **about 9.1 h** |
 
-1fm alone takes about 5 h. Split over several GPUs (for example 4 V100s on one Expanse node, one block of
-about 64 slices each), the wall time drops roughly with the number of GPUs.
+\* 5fm was taken as 3% slower than 3fm, as in the single-slice runs (242 s vs 234 s); its own 5-slice timing
+was still running when this was written.
+
+| Step | 255 slices |
+|---|---|
+| `mrc2tif` (all slices) | not measured; depends on the disk (131 GB to write) |
+| `prepare_for_model.py`, 4 in parallel (15 s per slice) | about 20 min |
+| 1fm + 3fm + 5fm prediction, incl. merging and overlays | **about 23 h** on one Tesla P100 |
+| 1fm only | about 4.5 h |
+
+Prediction is the GPU part (about 0.5 s per slice, tile and variant). Splitting the volume over several GPUs
+(for example 4 V100s on one Expanse node, about 64 slices each) cuts the wall time roughly by the number of
+GPUs; 3fm and 5fm then lose the neighbouring slices at each block border, so let the blocks overlap by 2 slices.
 
 ## 8. Open points for discussion
 
