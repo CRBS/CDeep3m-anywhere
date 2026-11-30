@@ -14,3 +14,8 @@ runs
 data
 venv
 progress
+# local data and build outputs (tools/modelDownload.sh, singularity/build.sh): never copy into the image
+downloads
+singularity/*.sif
+singularity/build_tmp
+testdata

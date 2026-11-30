@@ -62,6 +62,9 @@ ENV PATH=/opt/venv/bin:$PATH
 RUN pip install --no-cache-dir ncnn numpy h5py pillow opencv-python-headless scikit-image joblib imageio \
         matplotlib pandas pyyaml requests protobuf \
     && pip install --no-cache-dir --index-url ${TORCH_INDEX} ${TORCH_SPEC}
+# PyWavelets: noise estimate for the image enhancement in tools/prepare_for_model.py (own layer, so adding it
+# did not invalidate the large layer above)
+RUN pip install --no-cache-dir PyWavelets
 
 COPY --from=builder /opt/ncnn_build /opt/ncnn_build
 COPY --from=builder /opt/cdeep3m2 /opt/cdeep3m2
