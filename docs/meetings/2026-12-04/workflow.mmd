@@ -1,0 +1,21 @@
+%% CDeep3M-anywhere: high-level workflow
+%% Edit this file, then regenerate the PNG (from this folder):
+%%   docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/data minlag/mermaid-cli -i workflow.mmd -o workflow.png -s 2 -b white
+%%   (HOME=/tmp: the container's Chrome crashes without a writable home folder; -s 2 = 2x resolution)
+flowchart LR
+    fetch["<b>Fetch remote data</b><br/>EM images, labels,<br/>pre-trained models"]
+    prep["<b>Preprocess</b> (fit to model)<br/>8-bit · shrink · enhance"]
+    train["<b>Train</b><br/>PyTorch trainer"]
+    model[("Trained model")]
+    convert["<b>Convert to ncnn</b>"]
+    predict["<b>Predict</b><br/>ncnn · CPU or Vulkan GPU"]
+    out[("Segmentation output")]
+
+    fetch --> prep
+    prep -->|images + labels| train
+    train --> model
+    fetch -->|pre-trained model| model
+    model --> convert
+    convert --> predict
+    prep -->|images| predict
+    predict --> out
